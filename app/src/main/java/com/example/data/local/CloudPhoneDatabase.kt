@@ -18,7 +18,7 @@ import com.example.data.model.InstalledVirtualAppEntity
         CustomCloudAppEntity::class,
         InstalledVirtualAppEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class CloudPhoneDatabase : RoomDatabase() {
@@ -50,6 +50,14 @@ abstract class CloudPhoneDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cloud_phones` ADD COLUMN `clonedFromPhoneId` INTEGER")
+                db.execSQL("ALTER TABLE `cloud_phones` ADD COLUMN `syncGroupId` TEXT")
+                db.execSQL("ALTER TABLE `cloud_phones` ADD COLUMN `isMirrorSyncEnabled` INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         fun getInstance(context: Context): CloudPhoneDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -57,7 +65,7 @@ abstract class CloudPhoneDatabase : RoomDatabase() {
                     CloudPhoneDatabase::class.java,
                     "cloud_phone_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                 INSTANCE = instance
                 instance

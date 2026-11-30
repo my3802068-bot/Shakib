@@ -1,10 +1,12 @@
 package com.example
 
+import com.example.data.model.CloudPhoneEntity
 import com.example.data.model.DeviceBrand
 import com.example.data.model.DeviceCatalog
 import com.example.data.model.PerformanceProfile
 import com.example.data.model.VirtualAppId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,5 +38,20 @@ class ExampleUnitTest {
         assertEquals(VirtualAppId.HOME, VirtualAppId.fromId("unknown"))
         assertEquals(VirtualAppId.PLAY_STORE, VirtualAppId.fromId("play_store"))
         assertTrue(DeviceCatalog.playStoreCatalog.isNotEmpty())
+    }
+
+    @Test
+    fun `cloud phone entity defaults mirror sync enabled with null clone metadata`() {
+        val phone = CloudPhoneEntity(
+            name = "Infinix Note 40 #1",
+            brand = DeviceBrand.INFINIX.id,
+            modelId = "infinix_note_40_pro",
+            modelName = "Infinix Note 40 Pro+ 5G",
+            androidVersion = "Android 14",
+            osSkin = "XOS 14.5"
+        )
+        assertTrue(phone.isMirrorSyncEnabled)
+        assertNull(phone.syncGroupId)
+        assertNull(phone.clonedFromPhoneId)
     }
 }

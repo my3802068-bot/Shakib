@@ -23,5 +23,8 @@ data class CloudPhoneEntity(
     val browserUrl: String = "https://www.google.com",
     val wallpaperKey: String = "xos_wave",
     val customWallpaperUri: String? = null,
+    val clonedFromPhoneId: Long? = null,
+    val syncGroupId: String? = null,
+    val isMirrorSyncEnabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
 )

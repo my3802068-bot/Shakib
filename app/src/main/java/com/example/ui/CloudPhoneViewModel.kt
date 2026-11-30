@@ -163,6 +163,40 @@ class CloudPhoneViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun cloneCloudPhone(
+        sourcePhoneId: Long,
+        copyCount: Int = 1,
+        enableMirrorSync: Boolean = true,
+        openInMiniDesktop: Boolean = true
+    ) {
+        viewModelScope.launch {
+            val clonedIds = repository.cloneCloudPhone(
+                sourcePhoneId = sourcePhoneId,
+                copyCount = copyCount,
+                enableMirrorSync = enableMirrorSync,
+                openInMiniDesktop = openInMiniDesktop
+            )
+            if (clonedIds.isNotEmpty()) {
+                if (openInMiniDesktop) {
+                    focusMiniWindow(clonedIds.last())
+                    selectTab(MainTab.MINI_DESKTOP)
+                }
+                val syncLabel = if (enableMirrorSync) "with Live Mirror Sync ON" else "standalone"
+                _events.tryEmit("Copied ${clonedIds.size} Cloud Phone(s) $syncLabel")
+            }
+        }
+    }
+
+    fun toggleMirrorSync(phone: CloudPhoneEntity) {
+        viewModelScope.launch {
+            val next = !phone.isMirrorSyncEnabled
+            repository.setMirrorSyncEnabled(phone.id, next)
+            _events.tryEmit(
+                if (next) "${phone.name}: Mirror Sync ON" else "${phone.name}: Mirror Sync OFF"
+            )
+        }
+    }
+
     fun bootFullScreen(phoneId: Long) {
         viewModelScope.launch {
             repository.setRunning(phoneId, true)

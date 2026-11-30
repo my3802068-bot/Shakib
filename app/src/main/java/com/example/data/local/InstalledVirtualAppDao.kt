@@ -12,6 +12,9 @@ interface InstalledVirtualAppDao {
     @Query("SELECT * FROM installed_virtual_apps WHERE phoneId = :phoneId ORDER BY installedAt ASC")
     fun observeForPhone(phoneId: Long): Flow<List<InstalledVirtualAppEntity>>
 
+    @Query("SELECT * FROM installed_virtual_apps WHERE phoneId = :phoneId ORDER BY installedAt ASC")
+    suspend fun getForPhoneOnce(phoneId: Long): List<InstalledVirtualAppEntity>
+
     @Query("SELECT COUNT(*) FROM installed_virtual_apps WHERE phoneId = :phoneId AND appKey = :appKey")
     suspend fun isInstalled(phoneId: Long, appKey: String): Int
 

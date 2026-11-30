@@ -12,8 +12,14 @@ interface CloudNoteDao {
     @Query("SELECT * FROM cloud_notes WHERE phoneId = :phoneId ORDER BY updatedAt DESC")
     fun observeNotesForPhone(phoneId: Long): Flow<List<CloudNoteEntity>>
 
+    @Query("SELECT * FROM cloud_notes WHERE phoneId = :phoneId ORDER BY updatedAt DESC")
+    suspend fun getNotesForPhoneOnce(phoneId: Long): List<CloudNoteEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: CloudNoteEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(notes: List<CloudNoteEntity>)
 
     @Query("DELETE FROM cloud_notes WHERE id = :noteId")
     suspend fun deleteNoteById(noteId: Long)

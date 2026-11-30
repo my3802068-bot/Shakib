@@ -24,12 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -98,6 +100,8 @@ fun MiniDesktopScreen(
     onCloseMiniWindow: (Long) -> Unit,
     onExpandFullScreen: (Long) -> Unit,
     onFloatOutsideApp: (Long) -> Unit,
+    onCopyPhone: (CloudPhoneEntity) -> Unit,
+    onToggleMirrorSync: (CloudPhoneEntity) -> Unit,
     onUpdateMiniPosition: (Long, Float, Float) -> Unit,
     onArrangeGrid: (Float, Float, Float) -> Unit,
     onCascade: () -> Unit,
@@ -349,6 +353,8 @@ fun MiniDesktopScreen(
                             onDragEnd = { newX, newY -> onUpdateMiniPosition(phone.id, newX, newY) },
                             onExpand = { onExpandFullScreen(phone.id) },
                             onFloatOutside = { onFloatOutsideApp(phone.id) },
+                            onCopyPhone = { onCopyPhone(phone) },
+                            onToggleMirrorSync = { onToggleMirrorSync(phone) },
                             onClose = { onCloseMiniWindow(phone.id) },
                             onPinToHome = { appId, appLabel, appUrl ->
                                 onPinToHomeScreen(phone, appId, appLabel, appUrl)
@@ -439,6 +445,8 @@ private fun DraggableMiniPhoneWindow(
     onDragEnd: (Float, Float) -> Unit,
     onExpand: () -> Unit,
     onFloatOutside: () -> Unit,
+    onCopyPhone: () -> Unit,
+    onToggleMirrorSync: () -> Unit,
     onClose: () -> Unit,
     onPinToHome: (String?, String?, String?) -> Unit,
     onSelectApp: (VirtualAppId) -> Unit,
@@ -529,48 +537,72 @@ private fun DraggableMiniPhoneWindow(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (phone.syncGroupId != null) {
+                        IconButton(
+                            onClick = onToggleMirrorSync,
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = "Toggle Mirror Sync",
+                                tint = if (phone.isMirrorSyncEnabled) InfinixGreen else Color.Gray,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onCopyPhone,
+                        modifier = Modifier.size(22.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = "Copy Cloud Phone",
+                            tint = CyberCyan,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onFloatOutside,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PictureInPictureAlt,
                             contentDescription = "Float Outside App",
                             tint = InfinixGreen,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                     }
                     IconButton(
                         onClick = { onPinToHome(phone.activeAppId, phone.name, null) },
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PushPin,
                             contentDescription = "Pin Mini Phone to Home Screen",
                             tint = RealmeAmber,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                     }
                     IconButton(
                         onClick = onExpand,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.OpenInFull,
                             contentDescription = "Expand Full OS",
                             tint = CyberCyan,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                     }
                     IconButton(
                         onClick = onClose,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Close Mini Window",
                             tint = Color(0xFFFF6B6B),
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }

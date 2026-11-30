@@ -135,24 +135,116 @@ class CloudPhoneRepository(
         dao.insertAll(defaults)
     }
 
+    suspend fun cloneCloudPhone(
+        sourcePhoneId: Long,
+        copyCount: Int = 1,
+        enableMirrorSync: Boolean = true,
+        openInMiniDesktop: Boolean = true
+    ): List<Long> {
+        val source = phoneDao.getPhoneById(sourcePhoneId) ?: return emptyList()
+        val clamped = copyCount.coerceIn(DeviceCatalog.MIN_BATCH_COUNT, DeviceCatalog.MAX_BATCH_COUNT)
+        val groupId = source.syncGroupId ?: "sync_${source.id}"
+
+        if (enableMirrorSync && (source.syncGroupId != groupId || !source.isMirrorSyncEnabled)) {
+            phoneDao.setSyncGroup(source.id, groupId)
+        }
+
+        val existingTotal = phoneDao.getCount()
+        var currentMiniCount = phoneDao.getOpenMiniDesktopCount()
+        val now = System.currentTimeMillis()
+
+        val clones = (1..clamped).map { idx ->
+            val canOpenMini = openInMiniDesktop &&
+                currentMiniCount < DeviceCatalog.MAX_ACTIVE_MINI_DESKTOPS
+            if (canOpenMini) {
+                currentMiniCount++
+            }
+            val number = existingTotal + idx
+            source.copy(
+                id = 0,
+                name = "${source.name} Copy #${number.toString().padStart(2, '0')}",
+                isRunning = true,
+                isMiniDesktopOpen = canOpenMini,
+                miniX = (source.miniX + idx * 34f).coerceAtMost(240f),
+                miniY = (source.miniY + idx * 42f).coerceAtMost(280f),
+                clonedFromPhoneId = source.id,
+                syncGroupId = if (enableMirrorSync) groupId else null,
+                isMirrorSyncEnabled = enableMirrorSync,
+                createdAt = now + idx
+            )
+        }
+
+        val insertedIds = phoneDao.insertAll(clones)
+
+        // Clone installed Play Store apps and saved notes to every copied phone
+        val sourceApps = installedAppDao?.getForPhoneOnce(source.id).orEmpty()
+        val sourceNotes = noteDao.getNotesForPhoneOnce(source.id)
+
+        insertedIds.forEach { cloneId ->
+            if (sourceApps.isNotEmpty()) {
+                installedAppDao?.insertAll(
+                    sourceApps.map { app ->
+                        app.copy(id = 0, phoneId = cloneId)
+                    }
+                )
+            }
+            if (sourceNotes.isNotEmpty()) {
+                noteDao.insertAll(
+                    sourceNotes.map { note ->
+                        note.copy(id = 0, phoneId = cloneId)
+                    }
+                )
+            }
+        }
+
+        workspacePrefs?.hasSeededInitial = true
+        return insertedIds
+    }
+
+    suspend fun setMirrorSyncEnabled(phoneId: Long, enabled: Boolean) {
+        val phone = phoneDao.getPhoneById(phoneId) ?: return
+        if (enabled && phone.syncGroupId == null) {
+            phoneDao.setSyncGroup(phoneId, "sync_${phone.clonedFromPhoneId ?: phone.id}")
+        } else {
+            phoneDao.setMirrorSyncEnabled(phoneId, enabled)
+        }
+    }
+
+    private suspend fun resolveSyncedTargetIds(phoneId: Long): List<Long> {
+        val phone = phoneDao.getPhoneById(phoneId) ?: return listOf(phoneId)
+        val groupId = phone.syncGroupId
+        if (!phone.isMirrorSyncEnabled || groupId.isNullOrBlank()) {
+            return listOf(phoneId)
+        }
+        val groupIds = phoneDao.getSyncedGroupPhones(groupId).map { it.id }
+        return if (groupIds.contains(phoneId)) groupIds else (groupIds + phoneId)
+    }
+
     suspend fun installPlayStoreApp(phoneId: Long, item: PlayStoreCatalogItem) {
         val dao = installedAppDao ?: return
-        if (dao.isInstalled(phoneId, item.appKey) == 0) {
-            dao.insert(
-                InstalledVirtualAppEntity(
-                    phoneId = phoneId,
-                    appKey = item.appKey,
-                    name = item.name,
-                    url = item.url,
-                    category = item.category,
-                    badgeColorHex = item.badgeColorHex
+        val targets = resolveSyncedTargetIds(phoneId)
+        targets.forEach { targetId ->
+            if (dao.isInstalled(targetId, item.appKey) == 0) {
+                dao.insert(
+                    InstalledVirtualAppEntity(
+                        phoneId = targetId,
+                        appKey = item.appKey,
+                        name = item.name,
+                        url = item.url,
+                        category = item.category,
+                        badgeColorHex = item.badgeColorHex
+                    )
                 )
-            )
+            }
         }
     }
 
     suspend fun uninstallPlayStoreApp(phoneId: Long, appKey: String) {
-        installedAppDao?.uninstall(phoneId, appKey)
+        val dao = installedAppDao ?: return
+        val targets = resolveSyncedTargetIds(phoneId)
+        targets.forEach { targetId ->
+            dao.uninstall(targetId, appKey)
+        }
     }
 
     suspend fun createCloudPhoneBatch(
@@ -233,23 +325,53 @@ class CloudPhoneRepository(
     }
 
     suspend fun updateActiveApp(phoneId: Long, appId: String) {
-        phoneDao.updateActiveApp(phoneId, appId)
+        val phone = phoneDao.getPhoneById(phoneId)
+        val groupId = phone?.syncGroupId
+        if (phone != null && phone.isMirrorSyncEnabled && !groupId.isNullOrBlank()) {
+            phoneDao.updateActiveAppForSyncGroup(groupId, appId)
+        } else {
+            phoneDao.updateActiveApp(phoneId, appId)
+        }
     }
 
     suspend fun launchBrowserUrl(phoneId: Long, url: String) {
-        phoneDao.launchBrowserUrl(phoneId, url)
+        val phone = phoneDao.getPhoneById(phoneId)
+        val groupId = phone?.syncGroupId
+        if (phone != null && phone.isMirrorSyncEnabled && !groupId.isNullOrBlank()) {
+            phoneDao.launchBrowserUrlForSyncGroup(groupId, url)
+        } else {
+            phoneDao.launchBrowserUrl(phoneId, url)
+        }
     }
 
     suspend fun updateBrowserUrlOnly(phoneId: Long, url: String) {
-        phoneDao.updateBrowserUrlOnly(phoneId, url)
+        val phone = phoneDao.getPhoneById(phoneId)
+        val groupId = phone?.syncGroupId
+        if (phone != null && phone.isMirrorSyncEnabled && !groupId.isNullOrBlank()) {
+            phoneDao.updateBrowserUrlOnlyForSyncGroup(groupId, url)
+        } else {
+            phoneDao.updateBrowserUrlOnly(phoneId, url)
+        }
     }
 
     suspend fun updatePerformanceMode(phoneId: Long, mode: PerformanceProfile) {
-        phoneDao.updatePerformanceMode(phoneId, mode.id)
+        val phone = phoneDao.getPhoneById(phoneId)
+        val groupId = phone?.syncGroupId
+        if (phone != null && phone.isMirrorSyncEnabled && !groupId.isNullOrBlank()) {
+            phoneDao.updatePerformanceModeForSyncGroup(groupId, mode.id)
+        } else {
+            phoneDao.updatePerformanceMode(phoneId, mode.id)
+        }
     }
 
     suspend fun updateWallpaper(phoneId: Long, key: String, customUri: String?) {
-        phoneDao.updateWallpaper(phoneId, key, customUri)
+        val phone = phoneDao.getPhoneById(phoneId)
+        val groupId = phone?.syncGroupId
+        if (phone != null && phone.isMirrorSyncEnabled && !groupId.isNullOrBlank()) {
+            phoneDao.updateWallpaperForSyncGroup(groupId, key, customUri)
+        } else {
+            phoneDao.updateWallpaper(phoneId, key, customUri)
+        }
     }
 
     suspend fun deletePhone(phoneId: Long) {
@@ -260,13 +382,16 @@ class CloudPhoneRepository(
 
     suspend fun addNote(phoneId: Long, title: String, content: String) {
         if (title.isBlank() && content.isBlank()) return
-        noteDao.insertNote(
-            CloudNoteEntity(
-                phoneId = phoneId,
-                title = title.trim().ifBlank { "Quick Note" },
-                content = content.trim()
+        val targets = resolveSyncedTargetIds(phoneId)
+        targets.forEach { targetId ->
+            noteDao.insertNote(
+                CloudNoteEntity(
+                    phoneId = targetId,
+                    title = title.trim().ifBlank { "Quick Note" },
+                    content = content.trim()
+                )
             )
-        )
+        }
     }
 
     suspend fun deleteNote(noteId: Long) {

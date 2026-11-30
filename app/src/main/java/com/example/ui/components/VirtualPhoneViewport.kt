@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -46,27 +47,38 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shop
 import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -88,6 +100,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -118,7 +131,6 @@ import com.example.data.model.PlayStoreCatalogItem
 import com.example.data.model.VirtualAppId
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.InfinixGreen
-import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianSurfaceVariant
@@ -131,6 +143,16 @@ import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class PreviewLauncherApp(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+    val iconTint: Color,
+    val badgeBg: Color = Color.White,
+    val onClick: () -> Unit,
+    val onPin: (() -> Unit)? = null
+)
 
 @Composable
 fun VirtualPhoneViewport(
@@ -163,25 +185,32 @@ fun VirtualPhoneViewport(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ObsidianBg)
+            .background(Color(0xFF0A0B0E))
     ) {
+        // Subtle OLED / Android 14 Wallpaper
         WallpaperBackground(
             wallpaperKey = phone.wallpaperKey,
             customUri = phone.customWallpaperUri,
-            brand = brand
+            brand = brand,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(if (phone.customWallpaperUri != null) 0.72f else 0.24f)
         )
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Color.Black.copy(alpha = if (activeApp == VirtualAppId.HOME) 0.22f else 0.84f)
+                    Color(0xFF090A0D).copy(
+                        alpha = if (activeApp == VirtualAppId.HOME) 0.58f else 0.90f
+                    )
                 )
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Authentic Android 14 Status Bar + Magic Ring / Mini Capsule
+            // Preview-style Android 14 Status Bar
             VirtualStatusBar(
+                phone = phone,
                 brand = brand,
                 perf = perf,
                 isCompactMini = isCompactMini
@@ -193,10 +222,9 @@ fun VirtualPhoneViewport(
                     .fillMaxWidth()
             ) {
                 when (activeApp) {
-                    VirtualAppId.HOME -> VirtualHomeScreen(
+                    VirtualAppId.HOME -> PreviewStyleHomeLauncher(
                         phone = phone,
                         brand = brand,
-                        perf = perf,
                         installedPlayApps = installedPlayApps,
                         customCloudApps = customCloudApps,
                         isCompactMini = isCompactMini,
@@ -267,10 +295,11 @@ fun VirtualPhoneViewport(
                 }
             }
 
-            // Realistic Android 14 Gesture / Navigation Bar
-            VirtualNavBar(
+            // Preview-style Android 14 Bottom Gesture Pill Bar
+            VirtualGestureNavBar(
                 brand = brand,
                 isCompactMini = isCompactMini,
+                activeApp = activeApp,
                 onBack = {
                     if (activeApp != VirtualAppId.HOME) {
                         onSelectApp(VirtualAppId.HOME)
@@ -287,14 +316,15 @@ fun VirtualPhoneViewport(
 private fun WallpaperBackground(
     wallpaperKey: String,
     customUri: String?,
-    brand: DeviceBrand
+    brand: DeviceBrand,
+    modifier: Modifier = Modifier
 ) {
     if (!customUri.isNullOrBlank()) {
         AsyncImage(
             model = Uri.parse(customUri),
             contentDescription = "Custom virtual phone wallpaper",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = modifier
         )
         return
     }
@@ -304,38 +334,37 @@ private fun WallpaperBackground(
             painter = painterResource(id = R.drawable.img_wallpaper_xos_1795454506891),
             contentDescription = "Infinix XOS 14 wallpaper",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = modifier
         )
         "realme_prism" -> Image(
             painter = painterResource(id = R.drawable.img_wallpaper_realme_1795454506827),
             contentDescription = "Realme UI 5.0 wallpaper",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = modifier
         )
         else -> Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF090E1D),
-                            brand.accentColor.copy(alpha = 0.25f),
-                            Color(0xFF0A1228)
-                        )
+            modifier = modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF090E1D),
+                        brand.accentColor.copy(alpha = 0.25f),
+                        Color(0xFF0A1228)
                     )
                 )
+            )
         )
     }
 }
 
 @Composable
 private fun VirtualStatusBar(
+    phone: CloudPhoneEntity,
     brand: DeviceBrand,
     perf: PerformanceProfile,
     isCompactMini: Boolean
 ) {
     val context = LocalContext.current
-    var clockText by remember { mutableStateOf("12:00") }
+    var clockText by remember { mutableStateOf("6:41") }
     val batteryPct = remember(context) {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -344,7 +373,7 @@ private fun VirtualStatusBar(
     }
 
     LaunchedEffect(Unit) {
-        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val fmt = SimpleDateFormat("h:mm", Locale.getDefault())
         while (true) {
             clockText = fmt.format(Date())
             delay(15_000L)
@@ -354,86 +383,81 @@ private fun VirtualStatusBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.48f))
             .padding(
-                horizontal = if (isCompactMini) 8.dp else 14.dp,
-                vertical = if (isCompactMini) 3.dp else 6.dp
+                horizontal = if (isCompactMini) 10.dp else 16.dp,
+                vertical = if (isCompactMini) 4.dp else 8.dp
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = clockText,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = if (isCompactMini) 9.sp else 11.sp
-            ),
-            color = Color.White
-        )
-
-        // Punch-hole camera + Infinix Magic Ring / Realme Mini Capsule
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .height(if (isCompactMini) 12.dp else 18.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.92f))
-                .border(0.75.dp, brand.accentColor.copy(alpha = 0.55f), CircleShape)
-                .padding(horizontal = if (isCompactMini) 6.dp else 10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(if (isCompactMini) 5.dp else 7.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1E293B))
-            )
-            Spacer(modifier = Modifier.width(if (isCompactMini) 4.dp else 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                text = if (brand == DeviceBrand.INFINIX) "XOS 14 • ${perf.refreshRateHz}Hz" else "RUI 5 • ${perf.refreshRateHz}Hz",
+                text = clockText,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = if (isCompactMini) 7.sp else 9.sp,
-                    fontFamily = MonoFontFamily
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = if (isCompactMini) 9.sp else 12.sp
                 ),
-                color = brand.accentColor
+                color = Color.White
             )
+            Text(
+                text = "14",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 7.sp else 9.sp),
+                color = brand.accentColor,
+                modifier = Modifier
+                    .border(0.8.dp, brand.accentColor.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+                    .padding(horizontal = 3.dp, vertical = 0.5.dp)
+            )
+            if (phone.syncGroupId != null && phone.isMirrorSyncEnabled) {
+                Icon(
+                    imageVector = Icons.Filled.Sync,
+                    contentDescription = "Mirror Sync Active",
+                    tint = InfinixGreen,
+                    modifier = Modifier.size(if (isCompactMini) 9.dp else 12.dp)
+                )
+            }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Icon(
-                imageVector = Icons.Filled.SignalCellularAlt,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(if (isCompactMini) 10.dp else 13.dp)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!isCompactMini) {
+                Text(
+                    text = "${brand.displayName} ${perf.refreshRateHz}Hz",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = Color.LightGray
+                )
+            }
             Icon(
                 imageVector = Icons.Filled.Wifi,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(if (isCompactMini) 10.dp else 13.dp)
+                modifier = Modifier.size(if (isCompactMini) 10.dp else 14.dp)
+            )
+            Icon(
+                imageVector = Icons.Filled.SignalCellularAlt,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(if (isCompactMini) 10.dp else 14.dp)
+            )
+            Icon(
+                imageVector = Icons.Filled.BatteryFull,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(if (isCompactMini) 10.dp else 14.dp)
             )
             if (!isCompactMini) {
-                Icon(
-                    imageVector = Icons.Filled.BatteryChargingFull,
-                    contentDescription = null,
-                    tint = brand.accentColor,
-                    modifier = Modifier.size(13.dp)
+                Text(
+                    text = "$batteryPct%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = Color.White
                 )
             }
-            Text(
-                text = "$batteryPct%",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 8.sp else 10.sp),
-                color = Color.White
-            )
         }
     }
 }
 
 @Composable
-private fun VirtualHomeScreen(
+private fun PreviewStyleHomeLauncher(
     phone: CloudPhoneEntity,
     brand: DeviceBrand,
-    perf: PerformanceProfile,
     installedPlayApps: List<InstalledVirtualAppEntity>,
     customCloudApps: List<CustomCloudAppEntity>,
     isCompactMini: Boolean,
@@ -441,124 +465,242 @@ private fun VirtualHomeScreen(
     onLaunchUrl: (String) -> Unit,
     onPinAppToHome: (String, String, String?) -> Unit
 ) {
-    val dateLabel = remember {
-        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+    val topPinnedRow = remember(phone.id) {
+        listOf(
+            PreviewLauncherApp(
+                key = "pin_gmail",
+                label = "Gmail",
+                icon = Icons.Filled.Email,
+                iconTint = Color(0xFFEA4335),
+                onClick = { onLaunchUrl("https://mail.google.com") }
+            ),
+            PreviewLauncherApp(
+                key = "pin_clock",
+                label = "Clock",
+                icon = Icons.Filled.AccessTime,
+                iconTint = Color.White,
+                badgeBg = Color(0xFF5C8DF6),
+                onClick = { onOpenApp(VirtualAppId.BOOST) }
+            ),
+            PreviewLauncherApp(
+                key = "pin_photos",
+                label = "Photos",
+                icon = Icons.Filled.Photo,
+                iconTint = Color(0xFF34A853),
+                onClick = { onOpenApp(VirtualAppId.WALLPAPER) }
+            ),
+            PreviewLauncherApp(
+                key = "pin_play",
+                label = "Play Store",
+                icon = Icons.Filled.Shop,
+                iconTint = Color(0xFF00C853),
+                onClick = { onOpenApp(VirtualAppId.PLAY_STORE) }
+            )
+        )
+    }
+
+    val allAppsGrid = remember(phone.id) {
+        listOf(
+            PreviewLauncherApp(
+                key = "app_calendar",
+                label = "Calendar",
+                icon = Icons.Filled.CalendarMonth,
+                iconTint = Color(0xFF1A73E8),
+                onClick = { onOpenApp(VirtualAppId.NOTES) }
+            ),
+            PreviewLauncherApp(
+                key = "app_camera",
+                label = "Camera",
+                icon = Icons.Filled.CameraAlt,
+                iconTint = Color.White,
+                badgeBg = Color(0xFF4C8DF6),
+                onClick = { onOpenApp(VirtualAppId.WALLPAPER) }
+            ),
+            PreviewLauncherApp(
+                key = "app_chrome",
+                label = "Chrome",
+                icon = Icons.Filled.Language,
+                iconTint = Color(0xFF4285F4),
+                onClick = { onOpenApp(VirtualAppId.BROWSER) },
+                onPin = { onPinAppToHome(VirtualAppId.BROWSER.id, "Chrome", phone.browserUrl) }
+            ),
+            PreviewLauncherApp(
+                key = "app_files",
+                label = "Files",
+                icon = Icons.Filled.Folder,
+                iconTint = Color(0xFF1A73E8),
+                onClick = { onOpenApp(VirtualAppId.NOTES) }
+            ),
+            PreviewLauncherApp(
+                key = "app_maps",
+                label = "Maps",
+                icon = Icons.Filled.LocationOn,
+                iconTint = Color(0xFF34A853),
+                onClick = { onLaunchUrl("https://maps.google.com") }
+            ),
+            PreviewLauncherApp(
+                key = "app_messages",
+                label = "Messages",
+                icon = Icons.Filled.Sms,
+                iconTint = Color.White,
+                badgeBg = Color(0xFF1A73E8),
+                onClick = { onOpenApp(VirtualAppId.NOTES) }
+            ),
+            PreviewLauncherApp(
+                key = "app_phone",
+                label = "Phone",
+                icon = Icons.Filled.Call,
+                iconTint = Color(0xFF1A73E8),
+                onClick = { onOpenApp(VirtualAppId.DIALER) }
+            ),
+            PreviewLauncherApp(
+                key = "app_settings",
+                label = "Settings",
+                icon = Icons.Filled.Settings,
+                iconTint = Color(0xFF1A73E8),
+                onClick = { onOpenApp(VirtualAppId.BOOST) }
+            ),
+            PreviewLauncherApp(
+                key = "app_calc",
+                label = "Calculator",
+                icon = Icons.Filled.Calculate,
+                iconTint = Color(0xFF7C4DFF),
+                onClick = { onOpenApp(VirtualAppId.CALCULATOR) }
+            ),
+            PreviewLauncherApp(
+                key = "app_youtube",
+                label = "YouTube",
+                icon = Icons.Filled.PlayArrow,
+                iconTint = Color(0xFFFF0000),
+                onClick = { onLaunchUrl("https://m.youtube.com") }
+            ),
+            PreviewLauncherApp(
+                key = "app_drawer",
+                label = "All Apps",
+                icon = Icons.Filled.Apps,
+                iconTint = brand.accentColor,
+                badgeBg = Color(0xFF1A2234),
+                onClick = { onOpenApp(VirtualAppId.APPS) }
+            )
+        )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(if (isCompactMini) 7.dp else 14.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = if (isCompactMini) 8.dp else 14.dp)
     ) {
-        // Real Phone At-A-Glance + Search Pill
-        Column(verticalArrangement = Arrangement.spacedBy(if (isCompactMini) 5.dp else 8.dp)) {
+        // Google Search Pill (matches screenshot!)
+        Surface(
+            color = Color(0xFF282A2E),
+            shape = CircleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompactMini) 28.dp else 44.dp)
+                .clip(CircleShape)
+                .clickable { onOpenApp(VirtualAppId.BROWSER) }
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = dateLabel,
-                        style = if (isCompactMini) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "${phone.modelName} • ${phone.androidVersion}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 8.sp else 10.sp),
-                        color = brand.accentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Surface(
-                    color = Color.Black.copy(alpha = 0.52f),
-                    shape = CircleShape,
-                    border = BorderStroke(0.75.dp, brand.accentColor.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onOpenApp(VirtualAppId.BOOST) }
-                ) {
-                    Text(
-                        text = "${phone.ramGb}G • ${perf.refreshRateHz}Hz",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 8.sp else 10.sp),
-                        color = brand.accentColor,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            // Google-style quick search pill -> launches Chrome browser inside virtual phone
-            Surface(
-                color = Color(0xFF101729).copy(alpha = 0.85f),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (isCompactMini) 26.dp else 40.dp)
-                    .clip(CircleShape)
-                    .clickable { onOpenApp(VirtualAppId.BROWSER) }
+                    .fillMaxSize()
+                    .padding(horizontal = if (isCompactMini) 10.dp else 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "G",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (isCompactMini) 13.sp else 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = Color(0xFF4285F4)
+                    )
+                    if (!isCompactMini) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "${phone.modelName} • Search...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF9AA0A6),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Row(
-                    modifier = Modifier.padding(horizontal = if (isCompactMini) 10.dp else 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompactMini) 6.dp else 12.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = "Search web",
-                        tint = brand.accentColor,
-                        modifier = Modifier.size(if (isCompactMini) 13.dp else 18.dp)
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = "Voice Search",
+                        tint = Color(0xFF4285F4),
+                        modifier = Modifier.size(if (isCompactMini) 13.dp else 19.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Search Google or URL...",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 9.sp else 12.sp),
-                        color = Color.LightGray,
-                        maxLines = 1
+                    Icon(
+                        imageVector = Icons.Filled.CenterFocusStrong,
+                        contentDescription = "Google Lens",
+                        tint = Color(0xFFFBBC05),
+                        modifier = Modifier.size(if (isCompactMini) 13.dp else 19.dp)
                     )
                 }
             }
         }
 
-        // Core Real Phone Apps + Play Store Installed Apps Grid
-        val coreIcons = remember {
-            listOf(
-                Triple(VirtualAppId.PLAY_STORE, "Play Store", Icons.Filled.Shop),
-                Triple(VirtualAppId.BROWSER, "Chrome", Icons.Filled.Language),
-                Triple(VirtualAppId.BOOST, "Settings", Icons.Filled.Settings),
-                Triple(VirtualAppId.NOTES, "Notes", Icons.Filled.EditNote),
-                Triple(VirtualAppId.CALCULATOR, "Calc", Icons.Filled.Calculate),
-                Triple(VirtualAppId.WALLPAPER, "Themes", Icons.Filled.Wallpaper)
-            )
-        }
+        Spacer(modifier = Modifier.height(if (isCompactMini) 8.dp else 14.dp))
 
+        // 4-Column Android 14 Circular Icon Grid (Pinned + All apps divider + Full Grid)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (isCompactMini) 3 else 4),
-            modifier = Modifier
-                .weight(1f)
-                .padding(top = if (isCompactMini) 6.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isCompactMini) 5.dp else 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isCompactMini) 4.dp else 8.dp)
+            columns = GridCells.Fixed(4),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactMini) 8.dp else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactMini) 4.dp else 8.dp),
+            contentPadding = PaddingValues(bottom = 8.dp)
         ) {
-            items(coreIcons, key = { it.first.id }) { (appId, label, icon) ->
-                val iconTint = if (appId == VirtualAppId.PLAY_STORE) Color(0xFF00E676) else brand.accentColor
-                VirtualAppShortcutTile(
-                    label = label,
-                    icon = icon,
-                    tint = iconTint,
+            items(topPinnedRow, key = { it.key }) { item ->
+                CircularAndroidAppTile(
+                    label = item.label,
+                    icon = item.icon,
+                    iconTint = item.iconTint,
+                    badgeBg = item.badgeBg,
                     isCompactMini = isCompactMini,
-                    onClick = { onOpenApp(appId) },
-                    onPin = { onPinAppToHome(appId.id, label, null) }
+                    onClick = item.onClick
                 )
             }
 
-            // Apps installed from this phone's Play Store
-            items(installedPlayApps, key = { "play_${it.id}" }) { app ->
-                VirtualWebShortcutTile(
+            item(span = { GridItemSpan(4) }) {
+                Text(
+                    text = "All apps",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (isCompactMini) 8.sp else 11.sp
+                    ),
+                    color = Color(0xFF9AA0A6),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = if (isCompactMini) 1.dp else 4.dp)
+                )
+            }
+
+            items(allAppsGrid, key = { it.key }) { item ->
+                CircularAndroidAppTile(
+                    label = item.label,
+                    icon = item.icon,
+                    iconTint = item.iconTint,
+                    badgeBg = item.badgeBg,
+                    isCompactMini = isCompactMini,
+                    onClick = item.onClick
+                )
+            }
+
+            // Installed Play Store Apps rendered with circular white-ring icons
+            items(
+                installedPlayApps.filter { !it.name.equals("YouTube", ignoreCase = true) },
+                key = { "installed_circle_${it.id}" }
+            ) { app ->
+                CircularWebBadgeTile(
                     name = app.name,
-                    badgeColorHex = app.badgeColorHex,
+                    badgeColor = Color(app.badgeColorHex),
                     isCompactMini = isCompactMini,
                     onClick = { onLaunchUrl(app.url) }
                 )
@@ -567,46 +709,153 @@ private fun VirtualHomeScreen(
             // Custom Cloud Apps
             items(
                 customCloudApps.filter { custom ->
-                    installedPlayApps.none { it.name.equals(custom.name, ignoreCase = true) }
-                }.take(if (isCompactMini) 2 else 4),
-                key = { "custom_${it.id}" }
-            ) { webApp ->
-                VirtualWebShortcutTile(
-                    name = webApp.name,
-                    badgeColorHex = webApp.badgeColorHex,
+                    installedPlayApps.none { it.name.equals(custom.name, ignoreCase = true) } &&
+                        !custom.name.equals("YouTube", ignoreCase = true)
+                },
+                key = { "custom_circle_${it.id}" }
+            ) { app ->
+                CircularWebBadgeTile(
+                    name = app.name,
+                    badgeColor = Color(app.badgeColorHex),
                     isCompactMini = isCompactMini,
-                    onClick = { onLaunchUrl(webApp.url) }
+                    onClick = { onLaunchUrl(app.url) }
                 )
             }
         }
+    }
+}
 
-        // Authentic Android 14 Dock (Phone, Chrome, Play Store, Apps)
-        Surface(
-            color = Color.Black.copy(alpha = 0.62f),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
+@Composable
+private fun CircularAndroidAppTile(
+    label: String,
+    icon: ImageVector,
+    iconTint: Color,
+    badgeBg: Color,
+    isCompactMini: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (isCompactMini) 32.dp else 50.dp)
+                .clip(CircleShape)
+                .background(badgeBg),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = if (isCompactMini) 3.dp else 7.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DockActionIcon(Icons.Filled.Call, "Phone", InfinixGreen, isCompactMini) {
-                    onOpenApp(VirtualAppId.DIALER)
-                }
-                DockActionIcon(Icons.Filled.Language, "Chrome", CyberCyan, isCompactMini) {
-                    onOpenApp(VirtualAppId.BROWSER)
-                }
-                DockActionIcon(Icons.Filled.Shop, "Play Store", Color(0xFF4ADE80), isCompactMini) {
-                    onOpenApp(VirtualAppId.PLAY_STORE)
-                }
-                DockActionIcon(Icons.Filled.Apps, "All Apps", brand.accentColor, isCompactMini) {
-                    onOpenApp(VirtualAppId.APPS)
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(if (isCompactMini) 18.dp else 28.dp)
+            )
         }
+        Spacer(modifier = Modifier.height(if (isCompactMini) 2.dp else 5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (isCompactMini) 7.5.sp else 11.sp
+            ),
+            color = Color(0xFFE8EAED),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun CircularWebBadgeTile(
+    name: String,
+    badgeColor: Color,
+    isCompactMini: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (isCompactMini) 32.dp else 50.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.5.dp, badgeColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = name.take(2).uppercase(),
+                style = if (isCompactMini) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
+                color = badgeColor,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Spacer(modifier = Modifier.height(if (isCompactMini) 2.dp else 5.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (isCompactMini) 7.5.sp else 11.sp
+            ),
+            color = Color(0xFFE8EAED),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun VirtualGestureNavBar(
+    brand: DeviceBrand,
+    isCompactMini: Boolean,
+    activeApp: VirtualAppId,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onRecents: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .padding(vertical = if (isCompactMini) 4.dp else 7.dp, horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
+            tint = if (activeApp == VirtualAppId.HOME) Color.Gray else Color.White,
+            modifier = Modifier
+                .size(if (isCompactMini) 14.dp else 18.dp)
+                .clickable(onClick = onBack)
+        )
+
+        // Android 14 Gesture Pill
+        Box(
+            modifier = Modifier
+                .width(if (isCompactMini) 56.dp else 108.dp)
+                .height(if (isCompactMini) 3.dp else 4.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.9f))
+                .clickable(onClick = onHome)
+        )
+
+        Icon(
+            imageVector = Icons.Filled.Apps,
+            contentDescription = "All Apps",
+            tint = brand.accentColor,
+            modifier = Modifier
+                .size(if (isCompactMini) 14.dp else 18.dp)
+                .clickable(onClick = onRecents)
+        )
     }
 }
 
@@ -643,7 +892,6 @@ private fun VirtualPlayStoreApp(
             .padding(if (isCompactMini) 7.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isCompactMini) 6.dp else 10.dp)
     ) {
-        // Play Store Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -698,7 +946,6 @@ private fun VirtualPlayStoreApp(
             }
         }
 
-        // Search input
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -717,7 +964,6 @@ private fun VirtualPlayStoreApp(
                 .testTag("play_store_search")
         )
 
-        // Category pills
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(categories) { cat ->
                 val selected = selectedCategory == cat
@@ -739,7 +985,6 @@ private fun VirtualPlayStoreApp(
             }
         }
 
-        // App list
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(if (isCompactMini) 6.dp else 8.dp)
@@ -750,7 +995,10 @@ private fun VirtualPlayStoreApp(
                 Surface(
                     color = ObsidianSurface,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (isInstalled) Color(0xFF00E676).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isInstalled) Color(0xFF00E676).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -760,15 +1008,15 @@ private fun VirtualPlayStoreApp(
                         Box(
                             modifier = Modifier
                                 .size(if (isCompactMini) 32.dp else 44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(badge.copy(alpha = 0.22f))
-                                .border(1.dp, badge.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.5.dp, badge, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = item.name.take(2).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                color = badge,
+                                fontWeight = FontWeight.ExtraBold,
                                 style = if (isCompactMini) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium
                             )
                         }
@@ -942,141 +1190,6 @@ private fun VirtualDialerApp(
             Spacer(modifier = Modifier.width(6.dp))
             Text("Call", color = ObsidianBg, fontWeight = FontWeight.Bold)
         }
-    }
-}
-
-@Composable
-private fun VirtualAppShortcutTile(
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    isCompactMini: Boolean,
-    onClick: () -> Unit,
-    onPin: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = if (isCompactMini) 2.dp else 4.dp)
-    ) {
-        Box(contentAlignment = Alignment.TopEnd) {
-            Box(
-                modifier = Modifier
-                    .size(if (isCompactMini) 34.dp else 50.dp)
-                    .clip(RoundedCornerShape(if (isCompactMini) 10.dp else 15.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(tint.copy(alpha = 0.28f), Color(0xFF151E36))
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        tint.copy(alpha = 0.55f),
-                        RoundedCornerShape(if (isCompactMini) 10.dp else 15.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = Color.White,
-                    modifier = Modifier.size(if (isCompactMini) 17.dp else 25.dp)
-                )
-            }
-            if (!isCompactMini) {
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(ObsidianBg.copy(alpha = 0.9f))
-                        .clickable(onClick = onPin),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PushPin,
-                        contentDescription = "Pin $label to Home",
-                        tint = tint,
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 8.sp else 11.sp),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun VirtualWebShortcutTile(
-    name: String,
-    badgeColorHex: Long,
-    isCompactMini: Boolean,
-    onClick: () -> Unit
-) {
-    val badgeColor = Color(badgeColorHex)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = if (isCompactMini) 2.dp else 4.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(if (isCompactMini) 34.dp else 50.dp)
-                .clip(RoundedCornerShape(if (isCompactMini) 10.dp else 15.dp))
-                .background(badgeColor.copy(alpha = 0.24f))
-                .border(
-                    1.dp,
-                    badgeColor.copy(alpha = 0.72f),
-                    RoundedCornerShape(if (isCompactMini) 10.dp else 15.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = name.take(2).uppercase(),
-                style = if (isCompactMini) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isCompactMini) 8.sp else 11.sp),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun DockActionIcon(
-    icon: ImageVector,
-    description: String,
-    tint: Color,
-    isCompactMini: Boolean,
-    onClick: () -> Unit
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(if (isCompactMini) 30.dp else 46.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = tint,
-            modifier = Modifier.size(if (isCompactMini) 16.dp else 23.dp)
-        )
     }
 }
 
@@ -1327,15 +1440,16 @@ private fun VirtualAppDrawer(
                     Box(
                         modifier = Modifier
                             .size(32.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Color(app.badgeColorHex).copy(alpha = 0.25f)),
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.5.dp, Color(app.badgeColorHex), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = app.name.take(2).uppercase(),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelLarge
+                            color = Color(app.badgeColorHex),
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
@@ -1382,15 +1496,16 @@ private fun VirtualAppDrawer(
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(Color(app.badgeColorHex).copy(alpha = 0.25f)),
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.5.dp, Color(app.badgeColorHex), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = app.name.take(2).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge
+                                color = Color(app.badgeColorHex),
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
@@ -1478,7 +1593,7 @@ private fun VirtualNotesApp(
             .padding(if (isCompactMini) 8.dp else 14.dp)
     ) {
         Text(
-            text = "Saved Phone Notes",
+            text = "Saved Phone Notes & Files",
             style = MaterialTheme.typography.titleMedium,
             color = brand.accentColor
         )
@@ -1717,7 +1832,10 @@ private fun VirtualSystem14App(
                         color = Color.LightGray
                     )
                     Text(
-                        text = "State Auto-Saved ✓ Resumes exactly here on reopen",
+                        text = if (phone.syncGroupId != null && phone.isMirrorSyncEnabled)
+                            "Mirror Sync Active ✓ Linked copies follow actions"
+                        else
+                            "State Auto-Saved ✓ Resumes here on reopen",
                         style = MaterialTheme.typography.labelSmall,
                         color = InfinixGreen
                     )
@@ -1836,7 +1954,7 @@ private fun VirtualWallpaperApp(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "Android 14 Themes & Wallpapers",
+            text = "Android 14 Themes & Photos",
             style = MaterialTheme.typography.titleMedium,
             color = Color.White
         )
@@ -1898,58 +2016,6 @@ private fun WallpaperChoiceCard(
                 color = if (selected) accent else Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-private fun VirtualNavBar(
-    brand: DeviceBrand,
-    isCompactMini: Boolean,
-    onBack: () -> Unit,
-    onHome: () -> Unit,
-    onRecents: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.72f))
-            .padding(vertical = if (isCompactMini) 2.dp else 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.size(if (isCompactMini) 26.dp else 44.dp)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Virtual Back",
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(if (isCompactMini) 14.dp else 20.dp)
-            )
-        }
-        IconButton(
-            onClick = onHome,
-            modifier = Modifier.size(if (isCompactMini) 26.dp else 44.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Home,
-                contentDescription = "Virtual Home",
-                tint = brand.accentColor,
-                modifier = Modifier.size(if (isCompactMini) 15.dp else 22.dp)
-            )
-        }
-        IconButton(
-            onClick = onRecents,
-            modifier = Modifier.size(if (isCompactMini) 26.dp else 44.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Apps,
-                contentDescription = "Virtual App Drawer",
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(if (isCompactMini) 14.dp else 20.dp)
             )
         }
     }

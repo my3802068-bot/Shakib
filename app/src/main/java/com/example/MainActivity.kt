@@ -100,10 +100,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.CloudPhoneEntity
 import com.example.data.model.VirtualAppId
 import com.example.service.FloatingMiniPhoneService
 import com.example.ui.CloudPhoneViewModel
 import com.example.ui.MainTab
+import com.example.ui.components.CopyCloudPhoneDialog
 import com.example.ui.screens.CloudAppsHubScreen
 import com.example.ui.screens.CreateCloudPhonesSheet
 import com.example.ui.screens.FleetDashboardScreen
@@ -186,6 +188,7 @@ fun CloudPhoneAppRoot(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showCreateSheet by remember { mutableStateOf(false) }
+    var copyTargetPhone by remember { mutableStateOf<CloudPhoneEntity?>(null) }
     var pendingOverlayPhoneId by remember { mutableStateOf<Long?>(null) }
     var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var showDeveloperBanner by remember { mutableStateOf(false) }
@@ -386,6 +389,8 @@ fun CloudPhoneAppRoot(
                                 onBootFullScreen = viewModel::bootFullScreen,
                                 onOpenMiniDesktop = { id -> viewModel.openInMiniDesktop(id, switchTab = true) },
                                 onFloatOutsideApp = ::triggerFloatOutsideApp,
+                                onCopyPhone = { phone -> copyTargetPhone = phone },
+                                onToggleMirrorSync = viewModel::toggleMirrorSync,
                                 onPinToHomeScreen = { phone ->
                                     viewModel.pinToHomeScreen(
                                         context = context,
@@ -410,6 +415,8 @@ fun CloudPhoneAppRoot(
                                 onCloseMiniWindow = viewModel::closeMiniDesktop,
                                 onExpandFullScreen = viewModel::bootFullScreen,
                                 onFloatOutsideApp = ::triggerFloatOutsideApp,
+                                onCopyPhone = { phone -> copyTargetPhone = phone },
+                                onToggleMirrorSync = viewModel::toggleMirrorSync,
                                 onUpdateMiniPosition = viewModel::updateMiniPosition,
                                 onArrangeGrid = viewModel::arrangeMiniDesktopGrid,
                                 onCascade = viewModel::cascadeMiniDesktop,
@@ -477,6 +484,8 @@ fun CloudPhoneAppRoot(
                     onBackToFleet = viewModel::exitFullScreen,
                     onMinimizeToMiniDesktop = { viewModel.minimizeToMiniDesktop(phone.id) },
                     onFloatOutsideApp = { triggerFloatOutsideApp(phone.id) },
+                    onCopyPhone = { copyTargetPhone = phone },
+                    onToggleMirrorSync = { viewModel.toggleMirrorSync(phone) },
                     onPinToHomeScreen = { appId, label, url ->
                         viewModel.pinToHomeScreen(
                             context = context,
@@ -506,6 +515,21 @@ fun CloudPhoneAppRoot(
                 totalFleetCount = phones.size,
                 onDismiss = { showCreateSheet = false },
                 onCreateBatch = viewModel::createBatch
+            )
+        }
+
+        copyTargetPhone?.let { source ->
+            CopyCloudPhoneDialog(
+                sourcePhone = source,
+                onDismiss = { copyTargetPhone = null },
+                onConfirmCopy = { count, sync, openMini ->
+                    viewModel.cloneCloudPhone(
+                        sourcePhoneId = source.id,
+                        copyCount = count,
+                        enableMirrorSync = sync,
+                        openInMiniDesktop = openMini
+                    )
+                }
             )
         }
 

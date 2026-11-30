@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Memory
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -81,6 +83,8 @@ fun FleetDashboardScreen(
     onBootFullScreen: (Long) -> Unit,
     onOpenMiniDesktop: (Long) -> Unit,
     onFloatOutsideApp: (Long) -> Unit,
+    onCopyPhone: (CloudPhoneEntity) -> Unit,
+    onToggleMirrorSync: (CloudPhoneEntity) -> Unit,
     onPinToHomeScreen: (CloudPhoneEntity) -> Unit,
     onDeletePhone: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -102,7 +106,6 @@ fun FleetDashboardScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Hero Command Banner
             item {
                 HeroFleetBanner(
                     totalPhones = phones.size,
@@ -112,7 +115,6 @@ fun FleetDashboardScreen(
                 )
             }
 
-            // Brand Filter Chips
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -157,6 +159,8 @@ fun FleetDashboardScreen(
                         onBootFullScreen = { onBootFullScreen(phone.id) },
                         onOpenMiniDesktop = { onOpenMiniDesktop(phone.id) },
                         onFloatOutsideApp = { onFloatOutsideApp(phone.id) },
+                        onCopyPhone = { onCopyPhone(phone) },
+                        onToggleMirrorSync = { onToggleMirrorSync(phone) },
                         onPinToHomeScreen = { onPinToHomeScreen(phone) },
                         onDelete = { onDeletePhone(phone.id) }
                     )
@@ -206,31 +210,24 @@ private fun HeroFleetBanner(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "CLOUDPHONE 14",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = CyberCyan
-                        )
-                        Text(
-                            text = "Unlimited Virtual Nodes",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "Infinix XOS 14 & Realme UI 5.0 • Smooth App Engine",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "CLOUDPHONE 14",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CyberCyan
+                    )
+                    Text(
+                        text = "Unlimited Virtual Nodes",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Infinix XOS 14 & Realme UI 5.0 • Copy & Mirror Sync",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
                 }
 
-                // Telemetry Pills
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -310,19 +307,24 @@ private fun CloudPhoneFleetCard(
     onBootFullScreen: () -> Unit,
     onOpenMiniDesktop: () -> Unit,
     onFloatOutsideApp: () -> Unit,
+    onCopyPhone: () -> Unit,
+    onToggleMirrorSync: () -> Unit,
     onPinToHomeScreen: () -> Unit,
     onDelete: () -> Unit
 ) {
     val brand = DeviceBrand.fromId(phone.brand)
     val perf = PerformanceProfile.fromId(phone.performanceMode)
     val activeApp = VirtualAppId.fromId(phone.activeAppId)
+    val hasSyncGroup = !phone.syncGroupId.isNullOrBlank()
 
     Surface(
         color = ObsidianSurface,
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (phone.isMiniDesktopOpen) brand.accentColor.copy(alpha = 0.7f) else ObsidianCardBorder
+            color = if (hasSyncGroup && phone.isMirrorSyncEnabled) InfinixGreen.copy(alpha = 0.7f)
+            else if (phone.isMiniDesktopOpen) brand.accentColor.copy(alpha = 0.7f)
+            else ObsidianCardBorder
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -383,15 +385,47 @@ private fun CloudPhoneFleetCard(
                     }
                 }
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = "Delete ${phone.name}",
-                        tint = TextSecondary
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (hasSyncGroup) {
+                        Surface(
+                            color = if (phone.isMirrorSyncEnabled) InfinixGreen.copy(alpha = 0.18f) else ObsidianSurfaceVariant,
+                            shape = CircleShape,
+                            border = BorderStroke(
+                                1.dp,
+                                if (phone.isMirrorSyncEnabled) InfinixGreen else ObsidianCardBorder
+                            ),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onToggleMirrorSync)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.Sync,
+                                    contentDescription = "Mirror Sync",
+                                    tint = if (phone.isMirrorSyncEnabled) InfinixGreen else TextSecondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = if (phone.isMirrorSyncEnabled) "SYNC" else "PAUSED",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (phone.isMirrorSyncEnabled) InfinixGreen else TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = "Delete ${phone.name}",
+                            tint = TextSecondary
+                        )
+                    }
                 }
             }
 
@@ -400,7 +434,7 @@ private fun CloudPhoneFleetCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SpecTag(icon = Icons.Filled.Memory, text = "${phone.ramGb}GB RAM")
+                SpecTag(icon = Icons.Filled.Memory, text = "${phone.ramGb}GB")
                 SpecTag(icon = Icons.Filled.Speed, text = "${perf.refreshRateHz}Hz")
                 SpecTag(
                     icon = Icons.Filled.DesktopWindows,
@@ -408,43 +442,59 @@ private fun CloudPhoneFleetCard(
                 )
             }
 
-            // Action Row
+            // Action Row: Boot OS | Mini | Copy | Float | Pin
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Button(
                     onClick = onBootFullScreen,
                     colors = ButtonDefaults.buttonColors(containerColor = brand.accentColor),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
-                        .weight(1.05f)
-                        .height(48.dp)
+                        .weight(1.1f)
+                        .height(46.dp)
                         .testTag("boot_phone_${phone.id}")
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = ObsidianBg, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Boot OS", color = ObsidianBg, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = ObsidianBg, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text("Boot", color = ObsidianBg, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 OutlinedButton(
                     onClick = onOpenMiniDesktop,
                     border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier
-                        .weight(1.1f)
-                        .height(48.dp)
+                        .weight(1.0f)
+                        .height(46.dp)
                         .testTag("mini_desktop_${phone.id}")
                 ) {
-                    Icon(Icons.Filled.DesktopWindows, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Mini",
-                        color = CyberCyan,
-                        maxLines = 1
-                    )
+                    Icon(Icons.Filled.DesktopWindows, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text("Mini", color = CyberCyan, maxLines = 1)
+                }
+
+                Surface(
+                    color = ObsidianSurfaceVariant,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onCopyPhone)
+                        .testTag("copy_phone_${phone.id}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = "Copy ${phone.name}",
+                            tint = CyberCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 Surface(
@@ -452,7 +502,7 @@ private fun CloudPhoneFleetCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, InfinixGreen.copy(alpha = 0.6f)),
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onFloatOutsideApp)
                         .testTag("float_outside_${phone.id}")
@@ -462,7 +512,7 @@ private fun CloudPhoneFleetCard(
                             imageVector = Icons.Filled.PictureInPictureAlt,
                             contentDescription = "Float ${phone.name} Outside App",
                             tint = InfinixGreen,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -472,7 +522,7 @@ private fun CloudPhoneFleetCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, RealmeAmber.copy(alpha = 0.5f)),
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onPinToHomeScreen)
                         .testTag("pin_home_${phone.id}")
@@ -482,7 +532,7 @@ private fun CloudPhoneFleetCard(
                             imageVector = Icons.Filled.PushPin,
                             contentDescription = "Pin ${phone.name} to Android Home Screen",
                             tint = RealmeAmber,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

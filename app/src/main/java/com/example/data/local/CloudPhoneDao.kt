@@ -22,6 +22,9 @@ interface CloudPhoneDao {
     @Query("SELECT * FROM cloud_phones WHERE id = :id LIMIT 1")
     fun observePhoneById(id: Long): Flow<CloudPhoneEntity?>
 
+    @Query("SELECT * FROM cloud_phones WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun getSyncedGroupPhones(groupId: String): List<CloudPhoneEntity>
+
     @Query("SELECT COUNT(*) FROM cloud_phones")
     suspend fun getCount(): Int
 
@@ -37,14 +40,29 @@ interface CloudPhoneDao {
     @Update
     suspend fun update(phone: CloudPhoneEntity)
 
+    @Query("UPDATE cloud_phones SET syncGroupId = :groupId, isMirrorSyncEnabled = 1 WHERE id = :phoneId")
+    suspend fun setSyncGroup(phoneId: Long, groupId: String)
+
+    @Query("UPDATE cloud_phones SET isMirrorSyncEnabled = :enabled WHERE id = :phoneId")
+    suspend fun setMirrorSyncEnabled(phoneId: Long, enabled: Boolean)
+
     @Query("UPDATE cloud_phones SET activeAppId = :appId WHERE id = :phoneId")
     suspend fun updateActiveApp(phoneId: Long, appId: String)
+
+    @Query("UPDATE cloud_phones SET activeAppId = :appId WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun updateActiveAppForSyncGroup(groupId: String, appId: String)
 
     @Query("UPDATE cloud_phones SET browserUrl = :url, activeAppId = 'browser' WHERE id = :phoneId")
     suspend fun launchBrowserUrl(phoneId: Long, url: String)
 
+    @Query("UPDATE cloud_phones SET browserUrl = :url, activeAppId = 'browser' WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun launchBrowserUrlForSyncGroup(groupId: String, url: String)
+
     @Query("UPDATE cloud_phones SET browserUrl = :url WHERE id = :phoneId")
     suspend fun updateBrowserUrlOnly(phoneId: Long, url: String)
+
+    @Query("UPDATE cloud_phones SET browserUrl = :url WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun updateBrowserUrlOnlyForSyncGroup(groupId: String, url: String)
 
     @Query("UPDATE cloud_phones SET miniX = :x, miniY = :y WHERE id = :phoneId")
     suspend fun updateMiniPosition(phoneId: Long, x: Float, y: Float)
@@ -58,8 +76,14 @@ interface CloudPhoneDao {
     @Query("UPDATE cloud_phones SET performanceMode = :mode WHERE id = :phoneId")
     suspend fun updatePerformanceMode(phoneId: Long, mode: String)
 
+    @Query("UPDATE cloud_phones SET performanceMode = :mode WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun updatePerformanceModeForSyncGroup(groupId: String, mode: String)
+
     @Query("UPDATE cloud_phones SET wallpaperKey = :key, customWallpaperUri = :customUri WHERE id = :phoneId")
     suspend fun updateWallpaper(phoneId: Long, key: String, customUri: String?)
+
+    @Query("UPDATE cloud_phones SET wallpaperKey = :key, customWallpaperUri = :customUri WHERE syncGroupId = :groupId AND isMirrorSyncEnabled = 1")
+    suspend fun updateWallpaperForSyncGroup(groupId: String, key: String, customUri: String?)
 
     @Query("DELETE FROM cloud_phones WHERE id = :phoneId")
     suspend fun deleteById(phoneId: Long)
